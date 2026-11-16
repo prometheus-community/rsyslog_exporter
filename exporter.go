@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -39,6 +40,8 @@ const (
 	rsyslogKubernetes
 	rsyslogOmkafka
 )
+
+const unknownStatTypeError = "unknown pstat type"
 
 type rsyslogExporter struct {
 	scanner *bufio.Scanner
@@ -162,7 +165,7 @@ func (re *rsyslogExporter) handleStatLine(rawbuf []byte) error {
 		}
 
 	default:
-		return fmt.Errorf("unknown pstat type: %v", pstatType)
+		return fmt.Errorf("%s: %v", unknownStatTypeError, pstatType)
 	}
 	return nil
 }
@@ -216,7 +219,14 @@ func (re *rsyslogExporter) Collect(ch chan<- prometheus.Metric) {
 	}
 }
 
-func (re *rsyslogExporter) run(silent bool) {
+func shouldLogStatLineError(err error, silent, ignoreUnknown bool) bool {
+	if silent {
+		return false
+	}
+	return !ignoreUnknown || !strings.HasPrefix(err.Error(), unknownStatTypeError)
+}
+
+func (re *rsyslogExporter) run(silent, ignoreUnknown bool) {
 	errorPoint := &point{
 		Name:        "stats_line_errors",
 		Type:        counter,
@@ -228,7 +238,7 @@ func (re *rsyslogExporter) run(silent bool) {
 		err := re.handleStatLine(re.scanner.Bytes())
 		if err != nil {
 			errorPoint.Value++
-			if !silent {
+			if shouldLogStatLineError(err, silent, ignoreUnknown) {
 				log.Printf("error handling stats line: %v, line was: %s", err, re.scanner.Bytes())
 			}
 		}
