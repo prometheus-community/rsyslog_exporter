@@ -37,6 +37,10 @@ func getStatType(buf []byte) rsyslogType {
 		return rsyslogDynafileCache
 	} else if strings.Contains(line, "omfwd") {
 		return rsyslogForward
+	} else if strings.Contains(line, "\"origin\": \"percentile\"") {
+		// percentile stats carry a values map like dynstats, but their origin is
+		// percentile, so they need their own type to be recognised.
+		return rsyslogPercentile
 	} else if strings.Contains(line, "mmkubernetes") {
 		return rsyslogKubernetes
 	}

@@ -38,6 +38,7 @@ const (
 	rsyslogForward
 	rsyslogKubernetes
 	rsyslogOmkafka
+	rsyslogPercentile
 )
 
 type rsyslogExporter struct {
@@ -151,6 +152,16 @@ func (re *rsyslogExporter) handleStatLine(rawbuf []byte) error {
 			// nolint:errcheck
 			re.set(p)
 		}
+	case rsyslogPercentile:
+		p, err := newPercentileFromJSON(buf)
+		if err != nil {
+			return err
+		}
+		for _, point := range p.toPoints() {
+			// nolint:errcheck
+			re.set(point)
+		}
+
 	case rsyslogOmkafka:
 		o, err := newOmkafkaFromJSON(buf)
 		if err != nil {
