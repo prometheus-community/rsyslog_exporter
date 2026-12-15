@@ -17,7 +17,12 @@ import "strings"
 
 func getStatType(buf []byte) rsyslogType {
 	line := string(buf)
-	if strings.Contains(line, "processed") {
+	if strings.Contains(line, "\"origin\": \"percentile") {
+		// percentile stats carry a values map like dynstats, but their origin is
+		// percentile or percentile.bucket, so they must be recognised before the
+		// action check: a bucket name such as processed_latency contains "processed".
+		return rsyslogPercentile
+	} else if strings.Contains(line, "processed") {
 		return rsyslogAction
 	} else if strings.Contains(line, "\"name\": \"omkafka\"") {
 		// Not checking for just omkafka here as multiple actions may/will contain that word.
@@ -37,10 +42,6 @@ func getStatType(buf []byte) rsyslogType {
 		return rsyslogDynafileCache
 	} else if strings.Contains(line, "omfwd") {
 		return rsyslogForward
-	} else if strings.Contains(line, "\"origin\": \"percentile\"") {
-		// percentile stats carry a values map like dynstats, but their origin is
-		// percentile, so they need their own type to be recognised.
-		return rsyslogPercentile
 	} else if strings.Contains(line, "mmkubernetes") {
 		return rsyslogKubernetes
 	}
